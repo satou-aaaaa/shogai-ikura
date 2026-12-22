@@ -115,6 +115,13 @@ const OKSRC = /^https:\/\/www\.nta\.go\.jp\/taxes\/shiraberu\/taxanswer\/shotoku
     const old = G.hardTags("2026-12-23").join() + ";" + G.hardTags("2026-11-18").join();
     check("上級は2026-12-24から前の日の上級と同じ種類を出さない・12/23までの日の上級は元のまま", same.length === 0 && old === "s_junT|2026-12-23:h0,a_sy|2026-12-23:h1,a_sw|2026-12-23:h2;x_os|2026-11-18:h0,c_youngT|2026-11-18:h1,a_sy|2026-11-18:h2", `${same.length}日・${old}`);
   }
+  { // 本人・配偶者1人だけの7種類は、2026-12-24 以降（と日付のない種）は30回で5通り以上。12/23 までの日は元のまま。答えは別に書いた額どおり（2026-12-22 磨く回）
+    const WANT = { s_t3: 270000, s_t1: 400000, w_t3: 270000, s_s1: 400000, s_s2: 270000, w_t1d: 750000, s_dok: 400000 }, ids = Object.keys(WANT);
+    const ks = (k) => new Set(Array.from({ length: 30 }, (_, s) => G.keyOf(G.make(`${k}|fun${s}`)))).size;
+    const bad = ids.filter((k) => ks(k) < 5 || /\d+歳/.test(G.make(`${k}|2026-12-23:d0`).q));
+    const ok = Array.from({ length: 70 }, (_, s) => G.make(`${ids[s % 7]}|fun${s}`)).every((P) => P.ans === WANT[P.kind].toLocaleString("ja-JP") + "円" && P.opts.includes(P.ans) && SAYS(P.people[0]));
+    check("本人・配偶者1人の7種類は30回で5通り以上（2026-12-24から）・過去の日は元のまま（年齢なし）・答えが額どおり・年齢が文と合う", bad.length === 0 && ok, bad.join(",") || ids.map(ks).join("・"));
+  }
 }
 
 // ---- 2. ファイルの中身 ----
