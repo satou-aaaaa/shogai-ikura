@@ -131,10 +131,10 @@
     return c.length >= 2 ? "awase" : c.length === 1 ? c[0] : "none";
   }
   const deductOf = (cats) => cats.reduce((t, c) => t + AMT[c], 0);
-  function maker(frags) {
+  function maker(frags, tbl = F) {
     return (R) => {
       const people = frags.map((f) => {
-        const [role, text, spec, cat] = F[f];
+        const [role, text, spec, cat] = tbl[f];
         const A = spec.A ? ri(R, spec.A[0], spec.A[1]) : 0, G = spec.G ? ri(R, spec.G[0], spec.G[1]) : 0;
         return { role, cat, A, G, text: text.replace("＄A", String(A)).replace("＄G", String(G)) };
       });
@@ -156,6 +156,12 @@
       return { type: "act", q: `${sentence}　控除はいくら？`, opts, ans: label(ans), rev: false, full, people, deduct: ans, v: people.map((p) => `${p.A}-${p.G}`).join("/") };
     };
   }
+  // 本人・同一生計配偶者が1人だけの7種類（s_t3・s_t1・w_t3・s_s1・s_s2・w_t1d・s_dok）は、前は等級しか変わらず30回作っても1〜4通りだった。
+  // 2026-12-24 以降の日と日付のない種（練習・とことん）は、年齢（本人20〜64歳・配偶者20〜74歳）を文に入れて出す。障害者控除は年齢で変わらないので答えは同じ。過去の日は変えない（2026-12-22 磨く回）。
+  const WIDE_FROM = "2026-12-24";
+  const FW = Object.fromEntries(["s_t3", "s_t1", "w_t3", "s_s1", "s_s2", "w_t1d", "s_dok"].map((f) => { const [role, text, spec, cat] = F[f]; return [f, [role, role === "本人" ? text.replace("本人は", "＄A歳の本人は") : text.replace("配偶者（", "＄A歳の配偶者（"), { ...spec, A: role === "本人" ? [20, 64] : [20, 74] }, cat]]; }));
+  const WIDE = Object.fromEntries(Object.keys(FW).map((f) => [f, maker([f], FW)]));
+  const isWide = (tag) => { const d = (String(tag).split("|")[1] || "").slice(0, 10); return !/^\d{4}-\d{2}-\d{2}$/.test(d) || d >= WIDE_FROM; };
   // 年齢・等級の組が6通りより少ない種類は lo=hi にする（QA の「6通り以上」から外す）
   const cnt = (frags) => frags.reduce((n, f) => n * Object.values(F[f][2]).reduce((m, sp) => m * (sp[1] - sp[0] + 1), 1), 1);
   const KINDS = D.map(([id, lv, frags, look]) => { const grp = grpOf(frags); return { id, lv, grp, col: "a", frags, lo: 0, hi: cnt(frags) < 6 ? 0 : 1, look, src: ["a"], name: GROUPS[grp].name + "：" + F[frags[0]][1].replace(/＄A/g, "○").replace(/＄G/g, "○").slice(0, 22) + "…", key: KEY[grp], why: GRP_WHY[grp], make: maker(frags) }; });
@@ -174,7 +180,7 @@
   function make(tag) {
     const [kind] = String(tag).split("|"), k = BY[kind];
     if (!k) return null;
-    const p = k.make(rng(seedOf(tag)), k.lv);
+    const p = (WIDE[kind] && isWide(tag) ? WIDE[kind] : k.make)(rng(seedOf(tag)), k.lv);
     return { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, why: k.why, grp: k.grp, gwhy: GRP_WHY[k.grp], media: MEDIA[k.col], src: k.src.map((s) => SRC[s]), ...p };
   }
   const keyOf = (P) => `${P.kind}:${P.q}:${P.opts.slice().sort().join("/")}`;
